@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "temposet"
 version = "0.1.0"
-description = "Compact Observed-Only Temporal-Set Networks with Pairwise Log-Ratio Attention for Irregular Multivariate Time Series under Sensor Blackout"
+description = "Compact (~390K) pretraining-free, dynamic-only temporal-set network for irregular multivariate time series (P12/P19/PAM) under whole-channel sensor blackout."
 readme = "README.md"
 license = {text = "MIT"}
 requires-python = ">=3.9"
