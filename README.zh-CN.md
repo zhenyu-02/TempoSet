@@ -184,7 +184,7 @@ python scripts/plot_figures.py
 
 ```bibtex
 @software{temposet2026,
-  author  = {{TempoSet Authors}},
+  author  = {Wang, Zhenyu},
   title   = {{TempoSet: Compact Observed-Only Temporal-Set Networks for Irregular Multivariate Time-Series Classification}},
   year    = {2026},
   version = {0.1.0},

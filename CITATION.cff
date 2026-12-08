@@ -3,7 +3,8 @@ message: "If you use TempoSet in your research, please cite this repository usin
 type: software
 title: "TempoSet: Compact Observed-Only Temporal-Set Networks for Irregular Multivariate Time-Series Classification"
 authors:
-  - name: "TempoSet Authors"
+  - family-names: "Wang"
+    given-names: "Zhenyu"
 version: "0.1.0"
 date-released: "2026-12-08"
 repository-code: "https://github.com/zhenyu-02/TempoSet"
