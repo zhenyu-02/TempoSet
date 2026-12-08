@@ -178,6 +178,22 @@ python -m pip install -e ".[figures]"
 python scripts/plot_figures.py
 ```
 
+## 引用
+
+如果在研究中使用 TempoSet，请引用本代码仓库：
+
+```bibtex
+@software{temposet2026,
+  author  = {{TempoSet Authors}},
+  title   = {{TempoSet: Compact Observed-Only Temporal-Set Networks for Irregular Multivariate Time-Series Classification}},
+  year    = {2026},
+  version = {0.1.0},
+  url     = {https://github.com/zhenyu-02/TempoSet}
+}
+```
+
+机器可读的引用信息见 [CITATION.cff](CITATION.cff)。
+
 ## 许可证
 
 本仓库代码基于 [MIT License](LICENSE) 开源；第三方依赖与公开数据集沿用各自原许可条款。

@@ -178,6 +178,22 @@ python -m pip install -e ".[figures]"
 python scripts/plot_figures.py
 ```
 
+## Citation
+
+If you use TempoSet in your research, please cite this repository:
+
+```bibtex
+@software{temposet2026,
+  author  = {{TempoSet Authors}},
+  title   = {{TempoSet: Compact Observed-Only Temporal-Set Networks for Irregular Multivariate Time-Series Classification}},
+  year    = {2026},
+  version = {0.1.0},
+  url     = {https://github.com/zhenyu-02/TempoSet}
+}
+```
+
+Citation metadata is also available in [CITATION.cff](CITATION.cff).
+
 ## License
 
 Code is released under the [MIT License](LICENSE). Third-party dependencies and datasets remain under their respective licenses.
