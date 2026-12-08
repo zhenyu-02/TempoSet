@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "temposet"
+version = "0.1.0"
+description = "Compact Observed-Only Temporal-Set Networks with Pairwise Log-Ratio Attention for Irregular Multivariate Time Series under Sensor Blackout"
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.9"
+dependencies = [
+    "torch>=2.4,<3",
+    "numpy>=1.24,<3",
+    "scikit-learn>=1.3,<2",
+]
+
+[project.optional-dependencies]
+figures = ["matplotlib>=3.7,<4"]
+
+[tool.setuptools.packages.find]
+include = ["temposet*"]
+
+[tool.setuptools.package-data]
+temposet = ["assets/*.json"]

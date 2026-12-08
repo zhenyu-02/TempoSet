@@ -1,0 +1,50 @@
+# Python caches & virtualenvs
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+venv/
+build/
+dist/
+
+# Datasets & local training outputs
+/data/
+/runs/
+/outputs/
+/results/
+/checkpoints/*
+!/checkpoints/README.md
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+*.npy
+*.npz
+*.pkl
+*.pickle
+*.log
+badcase_export.json
+protocol.json
+validation_selection.json
+history.json
+stats.json
+TEST_STARTED.json
+TEST_COMPLETED.json
+TEST_PHASE_STARTED.json
+*.zip
+*.tar.gz
+
+# Local credentials and environment configuration
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+credentials*.json
+secrets*.json
+
+# OS / IDE
+.DS_Store
+.vscode/
+.idea/
