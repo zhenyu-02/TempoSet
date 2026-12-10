@@ -1,15 +1,17 @@
 # TempoSet
 
-[English](README.md) | [简体中文](README.zh-CN.md)
+[English](README.md) | [简体中文](README.zh-CN.md) | [**Paper PDF (Preprint v1)**](paper/TempoSet_preprint.pdf)
+
+> **Paper**: *TempoSet: Learning from Remaining Channels under Sensor Blackout* — Zhenyu Wang, Luobin Wang ([Read PDF](paper/TempoSet_preprint.pdf))
 
 **TempoSet** is a compact (**~390K parameters**), pretraining-free, observed-only temporal-set network for irregular multivariate time-series (IMTS) classification using **dynamic observations only (zero static covariates)**. Trained from scratch in minutes on a single GPU, it reaches top-tier clean accuracy across standard IMTS benchmarks while maintaining high resilience when entire sensor channels go offline.
 
 ### Highlights
 
-- **No pretraining, zero static covariates, ~390K params**: `392,916` (P12) / `391,984` (P19) / `385,239` (PAM) parameters trained from scratch (~5.3 min/run on a single L4 GPU), with **exact `0.00` invariance** to unobserved cells and inserted empty rows.
-- **P12 ICU Mortality (5 official splits, 36 dynamic channels)**: **57.55% Clean AUPRC / 87.33% AUROC**; outperforms our same-protocol ICLR'26 GARLIC reproduction on Split 1 by **+5.08 pp** (Clean), **+8.32 pp** (30% whole-channel blackout), and **+5.33 pp** (50% blackout), retaining **49.48% AUPRC** even after losing half of all observations by whole channels.
-- **P19 ICU Sepsis (5 official splits, 95% missing, 4.19% positive)**: **60.39% Clean AUPRC / 90.63% AUROC** — surpassing author-reported GARLIC (`55.29%`), TimeCHEAT (`56.1%`), MTM (`58.3%`), and SPECTRA (`59.4%`) — while sustaining **52.88% / 48.98% AUPRC** under 30% / 50% whole-channel blackout.
-- **PAMAP2 Activity Recognition (5 official splits, 17 signed IMU sensors)**: **96.55% Accuracy / 97.07% Macro-F1** (ahead of TimeCHEAT, ViTST, and Raindrop by `+8.05 pp`); loses only **−1.54 pp F1** at 30% blackout and holds **92.35% F1 (90.90% Acc)** at 50% whole-channel blackout.
+- **No pretraining, zero static covariates, ~390K active params, pure cross-entropy**: `392,915` (P12) / `391,983` (P19) / `385,238` (PAM) active parameters trained from scratch with standard cross-entropy (no ranking loss, scalar missingness gating, or EMA alignment), achieving **exact `0.00` invariance** to unobserved cells and empty rows and **`2.7×–5.8×` faster matched-batch training** (`5.1×–12.5×` faster inference) on Tesla T4.
+- **P12 ICU Mortality (5 official splits × 3 seeds = 15 runs, 36 dynamic channels)**: **57.35% Clean AUPRC / 87.16% AUROC**, retaining **52.21% / 49.24% AUPRC** at 30% / 50% whole-channel blackout; beats 3-seed blackout-augmented `ATENet+ChDrop`, `MTM+ChDrop`, and `GARLIC+ChDrop` on Split 1 by **+2.17 / +4.39 / +4.17 pp** at 50% blackout (and beats 5-split `ATENet+ChDrop` by **+2.65 pp**).
+- **P19 ICU Sepsis (5 official splits × 3 seeds = 15 runs, 94.9% missing, 4.19% positive)**: **60.48% Clean AUPRC / 90.49% AUROC**, sustaining **56.44% / 52.56% AUPRC** at 30% / 50% blackout; beats 3-seed `MTM+ChDrop` on Split 1 across all regimes (**+2.77 / +1.88 / +1.80 pp**), including under stripped single-head, single-view `StrictFair` training.
+- **PAMAP2 Activity Recognition (5 official splits × 3 seeds = 15 runs, 17 signed IMU sensors)**: **97.17% Accuracy / 97.50% Macro-F1**, holding **95.78% / 93.58% Macro-F1** at 30% / 50% whole-channel blackout (**+2.08 pp** over 3-seed `MTM+ChDrop` on Split 1).
 
 ![TempoSet network architecture](docs/figures/architecture.png)
 
@@ -30,7 +32,7 @@
 | GARLIC | ICLR'26 | No | No / No | 56.89† / 86.40 | 55.29 / 90.96 | — | Fair Split 1 P12: `50.61` |
 | MTM | KDD'25 | No | — | 58.6 / 88.0 | 58.3 / 90.3 | 97.5 / 97.6 | [Author-reported](https://arxiv.org/html/2509.17809v1#S5.T3) |
 | ViRe | arXiv'26 | Yes (CLIP) | Yes / Yes | 60.3 / 88.5 | 62.3 / 91.3 | 98.3 / 98.4 | [Frozen CLIP encoder](https://arxiv.org/html/2609.34652v1#A9.T17) |
-| **TempoSet (Ours)** | **2026** | **No** | **No / No** | **57.55 / 87.33** | **60.39 / 90.63** | **96.55 / 97.07** | **~390K params, single GPU** |
+| **TempoSet (Ours)** | **2026** | **No** | **No / No** | **57.35 / 87.16** | **60.48 / 90.49** | **97.17 / 97.50** | **~390K params, 45 runs** |
 
 *\* Hi-Patch evaluates P12 on length-of-stay labels. † Author-reported GARLIC uses a different split/preprocessing than our dynamic-only, training-only-normalized Split 1 reproduction (`50.61%` AUPRC).*
 
@@ -38,31 +40,34 @@ Trained strictly from scratch (**~390K parameters**, **zero static covariates**)
 
 ### 2. Whole-Channel Blackout Robustness
 
-**Same-protocol P12 Split 1 comparison** (identical 36 dynamic channels, training-only normalization, 27 fixed deletion plans):
+**Same-protocol P12 Split 1 comparison** (identical 36 dynamic channels, training-only normalization, 27 fixed deletion plans, blackout-augmented `+ChDrop` baselines across 3 seeds):
 
-| Method (P12, dynamic-only) | Clean AUPRC (%) | 30% Ch. AUPRC (%) | 50% Ch. AUPRC (%) | Clean AUROC (%) |
+| Method (P12 Split 1, dynamic-only) | Clean AUPRC (%) | 30% Ch. AUPRC (%) | 50% Ch. AUPRC (%) | Clean AUROC (%) |
 |---|---:|---:|---:|---:|
-| Raindrop (Split 1, 1 seed) | 44.12 | 37.84 | 33.11 | — |
-| GARLIC (Split 1, 2-seed mean) | 50.61 | 43.24 | 41.51 | 84.90 |
-| **TempoSet (Split 1, 3-seed mean)** | **55.69 ± 1.31** | **51.56 ± 1.00** | **46.84 ± 0.90** | **88.27 ± 0.26** |
-| **TempoSet (5 official splits, 15 runs)** | **57.55 ± 2.13** | **52.51 ± 1.26** | **49.48 ± 2.25** | **87.33 ± 1.33** |
+| Raindrop + ChDrop (s42) | 45.75 | 39.73 | 37.57 | 83.81 |
+| GARLIC + ChDrop (3-seed mean) | 50.41 ± 1.16 | 44.69 ± 1.41 | 42.93 ± 1.09 | 85.43 ± 0.45 |
+| MTM + ChDrop (3-seed mean) | 50.73 ± 1.17 | 45.51 ± 0.88 | 42.71 ± 1.38 | 86.10 ± 0.37 |
+| ATENet + ChDrop (3-seed mean) | 52.96 ± 0.62 | 46.51 ± 0.90 | 44.93 ± 0.54 | 86.24 ± 0.21 |
+| **TempoSet (`StrictFair`, 1-head/1-view/no EMA, 3s)** | 53.24 ± 0.09 | 49.15 ± 0.26 | 45.38 ± 0.76 | 87.68 ± 0.43 |
+| **TempoSet (Canonical, Split 1, 3-seed mean)** | **54.60 ± 0.69** | **50.92 ± 1.07** | **47.10 ± 0.76** | **87.77 ± 0.78** |
+| **TempoSet (5 official splits × 3 seeds = 15 runs)** | **57.35 ± 2.20** | **52.21 ± 1.18** | **49.24 ± 1.59** | **87.16 ± 1.16** |
 
-**Five-split whole-channel blackout across all three datasets** (same frozen architecture, no cross-dataset hyperparameter search, `signed_log=True` for PAM IMU):
+**Five-split whole-channel blackout across all three datasets** (45 canonical runs: 5 official splits × 3 seeds each, `signed_log=True` for PAM IMU):
 
-| Dataset (5 official splits) | Metric | Clean | 10% Ch. | 30% Ch. | 50% Ch. |
+| Dataset (5 official splits × 3 seeds) | Metric | Clean | 10% Ch. | 30% Ch. | 50% Ch. |
 |---|---|---:|---:|---:|---:|
-| **P12** (36 ch, 3 seeds/split) | AUPRC / AUROC (%) | **57.55 / 87.33** | 53.90 / 85.35 | **52.51 / 84.75** | **49.48 / 83.43** |
-| **P19** (34 ch, 1 seed/split) | AUPRC / AUROC (%) | **60.39 / 90.63** | 56.03 / 88.91 | **52.88 / 87.33** | **48.98 / 85.15** |
-| **PAM** (17 IMU ch, 1 seed/split) | Acc / Macro-F1 (%) | **96.55 / 97.07** | 95.88 / 96.56 | **94.63 / 95.53** | **90.90 / 92.35** |
+| **P12** (36 ch, 15 runs) | AUPRC / AUROC (%) | **57.35 / 87.16** | 53.61 / 85.23 | **52.21 / 84.59** | **49.24 / 83.21** |
+| **P19** (34 ch, 15 runs) | AUPRC / AUROC (%) | **60.48 / 90.49** | 57.48 / 88.96 | **56.44 / 88.59** | **52.56 / 87.33** |
+| **PAM** (17 IMU ch, 15 runs) | Acc / Macro-F1 (%) | **97.17 / 97.50** | — / 96.94 | **— / 95.78** | **92.35 / 93.58** |
 
-![P12 local system comparison and five-split results](docs/figures/results.png)
+![2x2 factorial comparison under 50% whole-channel blackout](docs/figures/results.png)
 
 ## How TempoSet Works
 
 1. **Observed-only compaction & robust normalization** (`temposet/features.py`): packs each channel's valid timestamps chronologically without padding holes and applies training-only IQR `asinh` and `[p1, p99]` trimmed $z$-scaling, guaranteeing exact `0.00` invariance to unobserved cells and empty rows.
 2. **Dual-path channel encoder** (`temposet/model.py`): combines a lightweight causal GLU Conv1d branch (`3.0K` params) with a 26-statistic channel-FiLM branch (`18.9K` params).
 3. **Co-present pairwise log-ratio attention** (`temposet/model.py`): computes scale-preserving log-ratio and co-abnormality edge features across co-present channels, feeding a 3-layer edge-biased Set Transformer and 4-query PMA readout.
-4. **Dual-head blackout training** (`temposet/losses.py`): pairs a physiological content head with a routine-absence-gated missingness head, trained jointly across clean and dual-rate whole-channel deletion views (`10–40%` and `30–65%`) with shared per-channel encoding, hard-negative pairwise ranking, and an EMA teacher.
+4. **Standard cross-entropy blackout training** (`temposet/losses.py`): pairs a physiological content head with an additive missingness head, trained jointly across clean and dual-rate whole-channel deletion views (`10–40%` and `30–65%`) using standard cross-entropy supervision (auxiliary ranking, scalar missingness gating, and EMA alignment remain available as opt-in flags for ablations).
 
 ## Quickstart
 
@@ -165,11 +170,10 @@ docs/                # Aggregate benchmark summary JSON and PNG/SVG figures
 If you use TempoSet in your research, please cite this repository (see also [CITATION.cff](CITATION.cff)):
 
 ```bibtex
-@software{temposet2026,
-  author  = {Wang, Zhenyu},
-  title   = {{TempoSet: Compact Observed-Only Temporal-Set Networks for Irregular Multivariate Time-Series Classification}},
+@article{wang2026temposet,
+  author  = {Wang, Zhenyu and Wang, Luobin},
+  title   = {{TempoSet: Learning from Remaining Channels under Sensor Blackout}},
   year    = {2026},
-  version = {0.1.0},
   url     = {https://github.com/zhenyu-02/TempoSet}
 }
 ```

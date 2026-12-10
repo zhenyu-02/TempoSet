@@ -1,12 +1,14 @@
 cff-version: 1.2.0
-message: "If you use TempoSet in your research, please cite this repository using the metadata below."
+message: "If you use TempoSet in your research, please cite this paper and repository using the metadata below."
 type: software
-title: "TempoSet: Compact Observed-Only Temporal-Set Networks for Irregular Multivariate Time-Series Classification"
+title: "TempoSet: Learning from Remaining Channels under Sensor Blackout"
 authors:
   - family-names: "Wang"
     given-names: "Zhenyu"
-version: "0.1.0"
-date-released: "2026-12-08"
+  - family-names: "Wang"
+    given-names: "Luobin"
+version: "0.2.0"
+date-released: "2026-12-10"
 repository-code: "https://github.com/zhenyu-02/TempoSet"
 url: "https://github.com/zhenyu-02/TempoSet"
 license: MIT

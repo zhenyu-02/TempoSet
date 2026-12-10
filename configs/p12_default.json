@@ -1,5 +1,5 @@
 {
-  "name": "temposet_v4",
+  "name": "temposet",
   "d_model": 96,
   "nhead": 4,
   "num_layers": 3,
@@ -14,8 +14,8 @@
   "use_pair": true,
   "use_set_attn": true,
   "use_pma": true,
-  "use_miss_gate": true,
-  "use_jepa": true,
-  "use_rank": true,
-  "use_miss_iso": true
+  "use_miss_gate": false,
+  "use_jepa": false,
+  "use_rank": false,
+  "use_miss_iso": false
 }

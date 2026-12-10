@@ -107,13 +107,20 @@ def average_state_dicts(states):
 
 def load_checkpoint(ckpt_path, device="cpu"):
     """Load a self-contained TempoSet checkpoint (compatible with both v4 and release checkpoints)."""
+    import inspect
+
     checkpoint = torch.load(ckpt_path, map_location=device, weights_only=False)
-    m_cfg = {
-        k: v
-        for k, v in checkpoint["model_config"].items()
-        if k not in ("use_rank", "use_miss_iso")
-    }
-    model = TempoSet(checkpoint["stats"], **m_cfg).to(device)
+    raw_cfg = dict(checkpoint["model_config"])
+    if "n_classes" in raw_cfg and "num_classes" not in raw_cfg:
+        raw_cfg["num_classes"] = raw_cfg.pop("n_classes")
+    stats = checkpoint["stats"]
+    if "signed_log" not in raw_cfg and "signed_values" in stats:
+        raw_cfg["signed_log"] = bool(stats["signed_values"])
+    if "horizon" not in raw_cfg and "horizon" in stats:
+        raw_cfg["horizon"] = float(stats["horizon"])
+    valid_keys = set(inspect.signature(TempoSet.__init__).parameters) - {"self", "stats"}
+    m_cfg = {k: v for k, v in raw_cfg.items() if k in valid_keys}
+    model = TempoSet(stats, **m_cfg).to(device)
     model.load_state_dict(checkpoint["state_dict"], strict=True)
     return model.eval(), checkpoint
 
@@ -137,8 +144,8 @@ def train_one(train, val, stats, model_config, train_config, output, device="cpu
     out.mkdir(parents=True, exist_ok=False)
     seed_all(train_config["seed"])
 
-    use_rank = model_config.get("use_rank", True)
-    use_miss_iso = model_config.get("use_miss_iso", True)
+    use_rank = model_config.get("use_rank", False)
+    use_miss_iso = model_config.get("use_miss_iso", False)
     m_cfg = {k: v for k, v in model_config.items() if k not in ("use_rank", "use_miss_iso")}
 
     student = TempoSet(stats, **m_cfg).to(device)

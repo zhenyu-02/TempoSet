@@ -83,9 +83,9 @@ def objective(
     teacher,
     y,
     pos_weight=1.0,
-    use_jepa=True,
-    use_rank=True,
-    use_miss_iso=True,
+    use_jepa=False,
+    use_rank=False,
+    use_miss_iso=False,
 ):
     """Clean-isolated missingness supervision + dual blackout + JEPA + PR ranking.
 
