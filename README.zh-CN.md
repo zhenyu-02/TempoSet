@@ -1,16 +1,16 @@
 # TempoSet
 
-[English](README.md) | [简体中文](README.zh-CN.md) | [**论文 PDF（预印本 v1）**](paper/TempoSet_preprint.pdf)
+[English](README.md) | [简体中文](README.zh-CN.md) | [**论文 PDF（预印本）**](paper/TempoSet_preprint.pdf)
 
-> **论文**：*TempoSet: Learning from Remaining Channels under Sensor Blackout* — Zhenyu Wang, Luobin Wang（[在线阅读 / 下载 PDF](paper/TempoSet_preprint.pdf)）
+> **论文**：*TempoSet: Learning from Remaining Channels under Sensor Blackout* — Zhenyu Wang, Luobin Wang, Wenyu Zhuang（[在线阅读 / 下载 PDF](paper/TempoSet_preprint.pdf)）
 
 **TempoSet** 是一个紧凑（**约 39 万参数**）、**无需外部预训练**、**严格零静态特征**的仅观测时序集合网络，用于不规则多变量时序（IMTS）分类。单张 GPU 数分钟即可从零训练，在三大标准基准的正常输入上稳居无预训练深度模型第一梯队，同时在整条传感器通道断联场景下保持极高的稳健性。
 
 ### 核心亮点
 
-- **无外部预训练、零静态特征、极轻量、纯标准交叉熵**：仅 `392,915`（P12）/ `391,983`（P19）/ `385,238`（PAM）活跃参数，仅用标准交叉熵从零训练（无需排序损失、标量缺失门控或 EMA 对齐），对未观测格与插入空行严格 **`0.00`** 不变；同卡同批大小（Tesla T4，`bs=64`）训练提速 **`2.7×–5.8×`**、推理提速 **`5.1×–12.5×`**。
+- **无外部预训练、零静态特征、极轻量、标准交叉熵**：仅 `392,915`（P12）/ `391,983`（P19）/ `385,238`（PAM）活跃参数，从零训练，对未观测格与插入空行严格 **`0.00`** 不变；同卡同批大小（Tesla T4，`bs=64`）单轮训练提速 **`1.3×–4.2×`**、推理提速 **`3.3×–12.5×`**。
 - **P12 ICU 死亡预测（官方 5 折 × 3 种子 = 15 次运行，36 维动态通道）**：Clean **57.35% AUPRC / 87.16% AUROC**，30% / 50% 整通道掉线保持 **52.21% / 49.24% AUPRC**；在 Split 1 上 50% 掉线领先 3 种子公平增强基线 `ATENet+ChDrop` / `MTM+ChDrop` / `GARLIC+ChDrop` 分别 **+2.17 / +4.39 / +4.17 pp**（全 5 折领先 `ATENet+ChDrop` **+2.65 pp**）。
-- **P19 ICU 脓毒症预警（官方 5 折 × 3 种子 = 15 次运行，94.9% 缺失、4.19% 阳性）**：Clean **60.48% AUPRC / 90.49% AUROC**，30% / 50% 整通道掉线保持 **56.44% / 52.56% AUPRC**；Split 1 全档位领先 3 种子 `MTM+ChDrop` **+2.77 / +1.88 / +1.80 pp**（剥离辅头/双视角/EMA 的 `StrictFair` 同样全档位胜出）。
+- **P19 ICU 脓毒症预警（官方 5 折 × 3 种子 = 15 次运行，94.9% 缺失、4.19% 阳性）**：Clean **60.48% AUPRC / 90.49% AUROC**，30% / 50% 整通道掉线保持 **56.44% / 52.56% AUPRC**；Split 1 全档位领先 3 种子 `MTM+ChDrop` **+2.77 / +1.88 / +1.80 pp**（单头/单视图/无 EMA 的 `Single-View` 对照同样全档位胜出）。
 - **PAMAP2 8 类人体活动监测（官方 5 折 × 3 种子 = 15 次运行，17 路带负值 IMU）**：Clean **97.17% Accuracy / 97.50% Macro-F1**，30% / 50% 整通道断联守住 **95.78% / 93.58% Macro-F1**（Split 1 50% 掉线领先 3 种子 `MTM+ChDrop` **+2.08 pp**）。
 
 ![TempoSet 网络结构图](docs/figures/architecture.png)
@@ -48,7 +48,7 @@
 | GARLIC + ChDrop（3 种子均值） | 50.41 ± 1.16 | 44.69 ± 1.41 | 42.93 ± 1.09 | 85.43 ± 0.45 |
 | MTM + ChDrop（3 种子均值） | 50.73 ± 1.17 | 45.51 ± 0.88 | 42.71 ± 1.38 | 86.10 ± 0.37 |
 | ATENet + ChDrop（3 种子均值） | 52.96 ± 0.62 | 46.51 ± 0.90 | 44.93 ± 0.54 | 86.24 ± 0.21 |
-| **TempoSet（`StrictFair`，单头/单视图/无 EMA，3 种子）** | 53.24 ± 0.09 | 49.15 ± 0.26 | 45.38 ± 0.76 | 87.68 ± 0.43 |
+| **TempoSet（`Single-View`，单头/单视图/无 EMA，3 种子）** | 53.24 ± 0.09 | 49.15 ± 0.26 | 45.38 ± 0.76 | 87.68 ± 0.43 |
 | **TempoSet（标准版，第 1 划分，3 种子均值）** | **54.60 ± 0.69** | **50.92 ± 1.07** | **47.10 ± 0.76** | **87.77 ± 0.78** |
 | **TempoSet（官方 5 折 × 3 种子 = 15 次运行）** | **57.35 ± 2.20** | **52.21 ± 1.18** | **49.24 ± 1.59** | **87.16 ± 1.16** |
 
@@ -171,7 +171,7 @@ docs/                # 汇总指标 JSON 与 PNG/SVG 矢量图表
 
 ```bibtex
 @article{wang2026temposet,
-  author  = {Wang, Zhenyu and Wang, Luobin},
+  author  = {Wang, Zhenyu and Wang, Luobin and Zhuang, Wenyu},
   title   = {{TempoSet: Learning from Remaining Channels under Sensor Blackout}},
   year    = {2026},
   url     = {https://github.com/zhenyu-02/TempoSet}

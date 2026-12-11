@@ -106,13 +106,15 @@ def average_state_dicts(states):
 
 
 def load_checkpoint(ckpt_path, device="cpu"):
-    """Load a self-contained TempoSet checkpoint (compatible with both v4 and release checkpoints)."""
+    """Load a self-contained TempoSet checkpoint (with legacy config-key compatibility)."""
     import inspect
 
     checkpoint = torch.load(ckpt_path, map_location=device, weights_only=False)
     raw_cfg = dict(checkpoint["model_config"])
     if "n_classes" in raw_cfg and "num_classes" not in raw_cfg:
         raw_cfg["num_classes"] = raw_cfg.pop("n_classes")
+    if "use_jepa" in raw_cfg and "use_ema_align" not in raw_cfg:
+        raw_cfg["use_ema_align"] = raw_cfg.pop("use_jepa")
     stats = checkpoint["stats"]
     if "signed_log" not in raw_cfg and "signed_values" in stats:
         raw_cfg["signed_log"] = bool(stats["signed_values"])
@@ -126,7 +128,7 @@ def load_checkpoint(ckpt_path, device="cpu"):
 
 
 def default_training(seed=42):
-    """Exact audited TempoSet-v4 P12 training hyperparameters."""
+    """Default P12 training hyperparameters for TempoSet."""
     return dict(
         seed=seed,
         lr=9e-4,
@@ -147,6 +149,8 @@ def train_one(train, val, stats, model_config, train_config, output, device="cpu
     use_rank = model_config.get("use_rank", False)
     use_miss_iso = model_config.get("use_miss_iso", False)
     m_cfg = {k: v for k, v in model_config.items() if k not in ("use_rank", "use_miss_iso")}
+    if "use_jepa" in m_cfg and "use_ema_align" not in m_cfg:
+        m_cfg["use_ema_align"] = m_cfg.pop("use_jepa")
 
     student = TempoSet(stats, **m_cfg).to(device)
     teacher = copy.deepcopy(student).eval().requires_grad_(False)
@@ -193,14 +197,14 @@ def train_one(train, val, stats, model_config, train_config, output, device="cpu
                 drop1 = student.forward_from_channels(h_clean, f_drop1)
                 drop2 = student.forward_from_channels(h_clean, f_drop2)
                 with torch.no_grad():
-                    tea = teacher.forward_features(f_clean) if student.use_jepa else None
+                    tea = teacher.forward_features(f_clean) if student.use_ema_align else None
                 loss = objective(
                     clean,
                     [drop1, drop2],
                     tea,
                     data["y"][idx],
                     train_config["pos_weight"],
-                    student.use_jepa,
+                    student.use_ema_align,
                     use_rank=use_rank,
                     use_miss_iso=use_miss_iso,
                 )
@@ -307,24 +311,35 @@ def train_one(train, val, stats, model_config, train_config, output, device="cpu
     return model.eval(), selection
 
 
-def final_test(model, test, output, split_id=1, synthetic=False, batch_size=128, device="cpu"):
+def final_test(model, test, output, split_id=1, synthetic=False, batch_size=128, device="cpu", dataset="p12"):
     """One-shot locked terminal evaluation across clean + 27 fixed deletion plans."""
     out = Path(output)
     out.mkdir(parents=True, exist_ok=True)
     with (out / "TEST_STARTED.json").open("x") as f:
         json.dump(dict(time=time.time(), split_id=split_id, synthetic=synthetic), f)
-    hashes = verify_test_plans(test, split_id=split_id, synthetic=synthetic)
+    hashes = verify_test_plans(test, split_id=split_id, synthetic=synthetic, dataset=dataset)
     write_json(
         out / "plan_verification.json",
-        dict(sha256=hashes, reference_matched=(not synthetic and split_id == 1), synthetic=synthetic),
+        dict(sha256=hashes, reference_matched=(not synthetic and dataset == "p12" and split_id == 1), synthetic=synthetic, dataset=dataset),
     )
 
     base = predict(model, test, batch_size, device, detail=True)
     rows, corrupt = [], {0.3: [], 0.5: []}
+    stay_ids = (
+        np.asarray(test["ids"], dtype=str)
+        if "ids" in test and test["ids"] is not None
+        else np.asarray([f"idx_{i:06d}" for i in range(len(test["y"]))], dtype=str)
+    )
+    repeat_preds = dict(
+        stay_ids=stay_ids,
+        y=np.asarray(test["y"], dtype=np.int64),
+        clean=np.asarray(base["probability"], dtype=np.float32),
+    )
     pp = planner_part(test)
     for key, rate, repeat, mode, seed, plan in iter_test_plans(test):
         changed = delete_observations(pp, plan)
         p = predict(model, changed, batch_size, device)
+        repeat_preds[f"{mode}_{rate}_{repeat}"] = np.asarray(p, dtype=np.float32)
         rows.append(
             dict(
                 key=key,
@@ -369,6 +384,7 @@ def final_test(model, test, output, split_id=1, synthetic=False, batch_size=128,
         rows=rows,
     )
     write_json(out / "diagnostics.json", report)
+    np.savez_compressed(out / "per_repeat_preds.npz", **repeat_preds)
 
     if getattr(model, "num_classes", 1) == 1:
         def rounded(a, decimals=6):
@@ -378,7 +394,7 @@ def final_test(model, test, output, split_id=1, synthetic=False, batch_size=128,
         export = dict(
             schema=1,
             synthetic=synthetic,
-            ids=test["ids"].tolist(),
+            ids=stay_ids.tolist(),
             y=test["y"].tolist(),
             clean=rounded(base["probability"]),
             ch30=rounded(np.mean(corrupt[0.3], 0)),
@@ -463,6 +479,7 @@ def run_session(parts, stats, metadata, configs, seeds, output, training, device
             synthetic=synthetic,
             batch_size=training["batch_size"],
             device=device,
+            dataset=metadata.get("dataset", "p12"),
         )
     result = dict(
         seeds={str(s): r["summary"] for s, r in reports.items()},

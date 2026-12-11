@@ -100,19 +100,19 @@ def iter_test_plans(test):
                 yield f"{mode}:{rate}:{repeat}", rate, repeat, mode, seed, plan
 
 
-def verify_test_plans(test, split_id=1, synthetic=False, expected_path=None):
+def verify_test_plans(test, split_id=1, synthetic=False, expected_path=None, dataset="p12"):
     """Compute SHA-256 of all 27 plans and verify against reference hashes for P12 Split 1."""
     if expected_path is None:
         expected_path = Path(__file__).resolve().parent / "assets" / "expected_plans_p12_s1.json"
-    if not synthetic and split_id == 1 and not Path(expected_path).is_file():
+    if not synthetic and dataset == "p12" and split_id == 1 and not Path(expected_path).is_file():
         raise FileNotFoundError("P12 Split 1 reference checksums are required for verification.")
     expected = json.loads(Path(expected_path).read_text()) if Path(expected_path).exists() else {}
-    if not synthetic and split_id == 1 and len(expected) != 27:
+    if not synthetic and dataset == "p12" and split_id == 1 and len(expected) != 27:
         raise ValueError("P12 Split 1 requires exactly 27 reference checksums.")
     found = {}
     for key, _, _, _, _, plan in iter_test_plans(test):
         digest = hashlib.sha256(plan.tobytes()).hexdigest()
-        if not synthetic and split_id == 1 and expected and digest != expected[key]:
+        if not synthetic and dataset == "p12" and split_id == 1 and expected and digest != expected[key]:
             raise ValueError(f"Fixed test deletion plan mismatch: {key}")
         found[key] = digest
     assert len(found) == 27

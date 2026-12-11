@@ -2,13 +2,18 @@
 """Export learned channel-agnostic pairwise partner preferences from a trained TempoSet checkpoint.
 
 Example:
-    python scripts/export_pair_weights.py --checkpoint checkpoints/p12_split1_seed44.pt --output runs/pair_weights.json
+    python scripts/export_pair_weights.py --checkpoint checkpoints/p12/p12_split1_seed42.pt --output runs/pair_weights.json
 """
 import argparse
 import json
+import sys
 from pathlib import Path
 import numpy as np
 import torch
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 
 from temposet.data.p12 import CHANNELS, write_json
 from temposet.engine import load_checkpoint

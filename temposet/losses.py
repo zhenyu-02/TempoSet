@@ -55,8 +55,8 @@ def top_pairwise_pr_loss(logits, y, margin=0.5, temp=1.5):
     return (F.softplus(diff + margin) * w_neg[None, :]).sum(-1).mean()
 
 
-def jepa_loss(drop, teacher, isolated_logit=None):
-    """EMA teacher-student latent alignment (RMS-normalized Smooth-L1 + cosine + KL)."""
+def ema_align_loss(drop, teacher, isolated_logit=None):
+    """EMA teacher-student representation and KL alignment loss (used only in Full ablation)."""
     zs, zt = drop["z_phys"].float(), teacher["z_phys"].detach().float()
     zs = zs / zs.square().mean(-1, keepdim=True).add(1e-6).sqrt()
     zt = zt / zt.square().mean(-1, keepdim=True).add(1e-6).sqrt()
@@ -83,11 +83,11 @@ def objective(
     teacher,
     y,
     pos_weight=1.0,
-    use_jepa=False,
+    use_ema_align=False,
     use_rank=False,
     use_miss_iso=False,
 ):
-    """Clean-isolated missingness supervision + dual blackout + JEPA + PR ranking.
+    """Cross-entropy blackout objective with optional auxiliary ranking and EMA alignment controls.
 
     Supports both binary classification (1D logits) and multi-class classification (2D logits).
     """
@@ -122,10 +122,9 @@ def objective(
         )
 
     loss_drop = 0.0
-    loss_jepa = 0.0
+    loss_align = 0.0
     for drop in drops:
-        # Stop-grad into miss_head under synthetic blackout so miss_head stays uncorrupted
-        # on clean inputs, while lam (tau) still receives gradient to suppress miss_head.
+        # Stop-grad into miss_head under synthetic blackout when isolated supervision is enabled.
         if use_miss_iso:
             lam = drop["lam"].float() if is_binary else drop["lam"].float()[:, None]
             drop_logit = drop["logit_phys"].float() + lam * drop["logit_miss"].detach().float()
@@ -136,7 +135,7 @@ def objective(
         if is_binary and use_rank:
             ld = ld + 0.20 * top_pairwise_pr_loss(drop_logit, y.float())
         loss_drop = loss_drop + ld / len(drops)
-        if use_jepa and teacher is not None:
-            loss_jepa = loss_jepa + jepa_loss(drop, teacher, isolated_logit=drop_logit) / len(drops)
+        if use_ema_align and teacher is not None:
+            loss_align = loss_align + ema_align_loss(drop, teacher, isolated_logit=drop_logit) / len(drops)
 
-    return loss_clean + loss_drop + (0.5 * loss_jepa if (use_jepa and teacher is not None) else 0.0)
+    return loss_clean + loss_drop + (0.5 * loss_align if (use_ema_align and teacher is not None) else 0.0)

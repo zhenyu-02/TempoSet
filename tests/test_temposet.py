@@ -13,7 +13,7 @@ from temposet import (
     STAT_NAMES,
     TempoSet,
     blackout,
-    jepa_loss,
+    ema_align_loss,
     objective,
     sample_blackout_channels,
     update_ema,
@@ -67,7 +67,12 @@ class TestTempoSet(unittest.TestCase):
                 self.assertTrue(torch.equal(o1[key], o2[key]), f"output mismatch: {key}")
 
     def test_exact_p12_parameter_count(self):
-        self.assertEqual(sum(p.numel() for p in self.model.parameters()), 392_916)
+        total = sum(p.numel() for p in self.model.parameters())
+        active = sum(p.numel() for name, p in self.model.named_parameters() if name != "tau")
+        miss_params = sum(p.numel() for p in self.model.miss_head.parameters())
+        self.assertEqual(total, 392_916)
+        self.assertEqual(active, 392_915)
+        self.assertEqual(miss_params, 4_945)
 
     def test_reference_checksums_are_bundled(self):
         import temposet.corruptions
@@ -155,10 +160,19 @@ class TestTempoSet(unittest.TestCase):
     def test_all_ablation_flags_finite_gradients(self):
         v, m, t = to_tensors(self.part)
         y = torch.tensor(self.part["y"]).float()
-        for flag in ("use_seq", "use_stat", "use_pair", "use_miss_gate", "use_jepa", "use_set_attn", "use_pma"):
-            mdl = TempoSet(self.stats, d_model=32, num_layers=1, **{flag: False}).eval()
+        for flag, val in (
+            ("use_seq", False),
+            ("use_stat", False),
+            ("use_pair", False),
+            ("use_miss_head", False),
+            ("use_miss_gate", True),
+            ("use_ema_align", True),
+            ("use_set_attn", False),
+            ("use_pma", False),
+        ):
+            mdl = TempoSet(self.stats, d_model=32, num_layers=1, **{flag: val}).eval()
             out = mdl(v, m, t)
-            loss = objective(out, out, out, y, use_jepa=mdl.use_jepa)
+            loss = objective(out, out, out, y, use_ema_align=mdl.use_ema_align)
             loss.backward()
             self.assertTrue(torch.isfinite(loss))
             self.assertTrue(all(torch.isfinite(p.grad).all() for p in mdl.parameters() if p.grad is not None))
@@ -172,7 +186,7 @@ class TestTempoSet(unittest.TestCase):
         v, m, t = to_tensors(part)
         out = mdl(v, m, t)
         self.assertEqual(tuple(out["logit"].shape), (16, 8))
-        loss = objective(out, out, out, torch.tensor(part["y"]), use_jepa=True)
+        loss = objective(out, out, out, torch.tensor(part["y"]), use_ema_align=True)
         loss.backward()
         self.assertTrue(torch.isfinite(loss))
 
@@ -185,7 +199,7 @@ class TestTempoSet(unittest.TestCase):
         with torch.no_grad():
             a, b = student(v, m, t), teacher(v, m, t)
         self.assertTrue(torch.equal(a["logit"], b["logit"]))
-        self.assertAlmostEqual(float(jepa_loss(a, b)), 0.0, places=6)
+        self.assertAlmostEqual(float(ema_align_loss(a, b)), 0.0, places=6)
 
     def test_end_to_end_session_and_checkpoint_reload(self):
         parts = dict(train=make_synthetic(32), val=make_synthetic(12, seed=8), test=make_synthetic(12, seed=9))
@@ -213,6 +227,43 @@ class TestTempoSet(unittest.TestCase):
             self.assertEqual(mdl.n_channels, 36)
             with self.assertRaises(FileExistsError):
                 final_test(mdl, parts["test"], out / "seed17/test", synthetic=True)
+
+
+
+    def test_paired_bootstrap_stay_id_alignment_and_mismatch(self):
+        import importlib.util, tempfile
+        spec = importlib.util.spec_from_file_location("paired_bootstrap", Path(__file__).resolve().parents[1] / "scripts/paired_bootstrap.py")
+        pb = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(pb)
+        with tempfile.TemporaryDirectory() as td:
+            td = Path(td)
+            ids = np.array([f"s{i}" for i in range(12)])
+            y = np.array([1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0], dtype=np.int64)
+            pa = np.linspace(0.95, 0.05, 12, dtype=np.float32)
+            # Reorder stays within each label group so y is unchanged while stay_ids differ!
+            perm = np.array([1, 0, 3, 2, 5, 4, 7, 6, 9, 8, 11, 10])
+            np.savez(td / "a.npz", stay_ids=ids, y=y, **{"channel_0.5_0": pa, "channel_0.5_1": pa, "channel_0.5_2": pa})
+            np.savez(td / "b_perm.npz", stay_ids=ids[perm], y=y[perm], **{"channel_0.5_0": pa[perm], "channel_0.5_1": pa[perm], "channel_0.5_2": pa[perm]})
+            res = pb.paired_bootstrap([td / "a.npz"], [td / "b_perm.npz"], B=50, seed=0, require_stay_ids=True)
+            self.assertAlmostEqual(res["diff_pp"], 0.0, places=6)
+            self.assertEqual(res["ci95"], (0.0, 0.0))
+            bad_ids = np.array(["x0"] + [f"s{i}" for i in range(1, 12)])
+            np.savez(td / "b_bad.npz", stay_ids=bad_ids, y=y, **{"channel_0.5_0": pa, "channel_0.5_1": pa, "channel_0.5_2": pa})
+            with self.assertRaises(ValueError):
+                pb.paired_bootstrap([td / "a.npz"], [td / "b_bad.npz"], B=50, seed=0, require_stay_ids=True)
+
+    def test_verify_test_plans_non_p12_split1_allowed(self):
+        from temposet.corruptions import verify_test_plans
+        rng = np.random.default_rng(7)
+        tiny = dict(
+            values=rng.uniform(1.0, 10.0, size=(8, 12, 17)).astype(np.float32),
+            mask=(rng.uniform(size=(8, 12, 17)) > 0.4),
+            time=np.broadcast_to(np.arange(12, dtype=np.float32)[None, :], (8, 12)).copy(),
+            y=np.arange(8, dtype=np.int64) % 8,
+        )
+        # Non-P12 datasets at split_id=1 must compute deterministic hashes without enforcing P12 S1 hash
+        hashes = verify_test_plans(tiny, split_id=1, synthetic=False, dataset="pam")
+        self.assertEqual(len(hashes), 27)
 
 
 if __name__ == "__main__":

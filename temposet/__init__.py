@@ -7,12 +7,11 @@ from temposet.model import (
     PairwiseRelationLayer,
     PairwiseSetEncoderBlock,
     TempoSet,
-    TempoSetJEPA,
     observed_softmax,
 )
 from temposet.losses import (
     blackout,
-    jepa_loss,
+    ema_align_loss,
     objective,
     sample_blackout_channels,
     top_pairwise_pr_loss,
@@ -30,12 +29,11 @@ __all__ = [
     "PairwiseRelationLayer",
     "PairwiseSetEncoderBlock",
     "TempoSet",
-    "TempoSetJEPA",
     "observed_softmax",
     "sample_blackout_channels",
     "blackout",
     "update_ema",
     "top_pairwise_pr_loss",
-    "jepa_loss",
+    "ema_align_loss",
     "objective",
 ]

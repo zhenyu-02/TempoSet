@@ -1,16 +1,16 @@
 # TempoSet
 
-[English](README.md) | [简体中文](README.zh-CN.md) | [**Paper PDF (Preprint v1)**](paper/TempoSet_preprint.pdf)
+[English](README.md) | [简体中文](README.zh-CN.md) | [**Paper PDF (Preprint)**](paper/TempoSet_preprint.pdf)
 
-> **Paper**: *TempoSet: Learning from Remaining Channels under Sensor Blackout* — Zhenyu Wang, Luobin Wang ([Read PDF](paper/TempoSet_preprint.pdf))
+> **Paper**: *TempoSet: Learning from Remaining Channels under Sensor Blackout* — Zhenyu Wang, Luobin Wang, Wenyu Zhuang ([Read PDF](paper/TempoSet_preprint.pdf))
 
 **TempoSet** is a compact (**~390K parameters**), pretraining-free, observed-only temporal-set network for irregular multivariate time-series (IMTS) classification using **dynamic observations only (zero static covariates)**. Trained from scratch in minutes on a single GPU, it reaches top-tier clean accuracy across standard IMTS benchmarks while maintaining high resilience when entire sensor channels go offline.
 
 ### Highlights
 
-- **No pretraining, zero static covariates, ~390K active params, pure cross-entropy**: `392,915` (P12) / `391,983` (P19) / `385,238` (PAM) active parameters trained from scratch with standard cross-entropy (no ranking loss, scalar missingness gating, or EMA alignment), achieving **exact `0.00` invariance** to unobserved cells and empty rows and **`2.7×–5.8×` faster matched-batch training** (`5.1×–12.5×` faster inference) on Tesla T4.
+- **No pretraining, zero static covariates, ~390K active params, standard cross-entropy**: `392,915` (P12) / `391,983` (P19) / `385,238` (PAM) active parameters trained from scratch with cross-entropy, achieving **exact `0.00` invariance** to unobserved cells and empty rows and **`1.3×–4.2×` faster per-epoch training** (`3.3×–12.5×` faster inference) on Tesla T4 at matched batch size (`bs=64`).
 - **P12 ICU Mortality (5 official splits × 3 seeds = 15 runs, 36 dynamic channels)**: **57.35% Clean AUPRC / 87.16% AUROC**, retaining **52.21% / 49.24% AUPRC** at 30% / 50% whole-channel blackout; beats 3-seed blackout-augmented `ATENet+ChDrop`, `MTM+ChDrop`, and `GARLIC+ChDrop` on Split 1 by **+2.17 / +4.39 / +4.17 pp** at 50% blackout (and beats 5-split `ATENet+ChDrop` by **+2.65 pp**).
-- **P19 ICU Sepsis (5 official splits × 3 seeds = 15 runs, 94.9% missing, 4.19% positive)**: **60.48% Clean AUPRC / 90.49% AUROC**, sustaining **56.44% / 52.56% AUPRC** at 30% / 50% blackout; beats 3-seed `MTM+ChDrop` on Split 1 across all regimes (**+2.77 / +1.88 / +1.80 pp**), including under stripped single-head, single-view `StrictFair` training.
+- **P19 ICU Sepsis (5 official splits × 3 seeds = 15 runs, 94.9% missing, 4.19% positive)**: **60.48% Clean AUPRC / 90.49% AUROC**, sustaining **56.44% / 52.56% AUPRC** at 30% / 50% blackout; beats 3-seed `MTM+ChDrop` on Split 1 across all regimes (**+2.77 / +1.88 / +1.80 pp**), including under the simplified single-head, single-view `Single-View` control without EMA.
 - **PAMAP2 Activity Recognition (5 official splits × 3 seeds = 15 runs, 17 signed IMU sensors)**: **97.17% Accuracy / 97.50% Macro-F1**, holding **95.78% / 93.58% Macro-F1** at 30% / 50% whole-channel blackout (**+2.08 pp** over 3-seed `MTM+ChDrop` on Split 1).
 
 ![TempoSet network architecture](docs/figures/architecture.png)
@@ -48,7 +48,7 @@ Trained strictly from scratch (**~390K parameters**, **zero static covariates**)
 | GARLIC + ChDrop (3-seed mean) | 50.41 ± 1.16 | 44.69 ± 1.41 | 42.93 ± 1.09 | 85.43 ± 0.45 |
 | MTM + ChDrop (3-seed mean) | 50.73 ± 1.17 | 45.51 ± 0.88 | 42.71 ± 1.38 | 86.10 ± 0.37 |
 | ATENet + ChDrop (3-seed mean) | 52.96 ± 0.62 | 46.51 ± 0.90 | 44.93 ± 0.54 | 86.24 ± 0.21 |
-| **TempoSet (`StrictFair`, 1-head/1-view/no EMA, 3s)** | 53.24 ± 0.09 | 49.15 ± 0.26 | 45.38 ± 0.76 | 87.68 ± 0.43 |
+| **TempoSet (`Single-View`, 1-head/1-view/no EMA, 3s)** | 53.24 ± 0.09 | 49.15 ± 0.26 | 45.38 ± 0.76 | 87.68 ± 0.43 |
 | **TempoSet (Canonical, Split 1, 3-seed mean)** | **54.60 ± 0.69** | **50.92 ± 1.07** | **47.10 ± 0.76** | **87.77 ± 0.78** |
 | **TempoSet (5 official splits × 3 seeds = 15 runs)** | **57.35 ± 2.20** | **52.21 ± 1.18** | **49.24 ± 1.59** | **87.16 ± 1.16** |
 
@@ -171,7 +171,7 @@ If you use TempoSet in your research, please cite this repository (see also [CIT
 
 ```bibtex
 @article{wang2026temposet,
-  author  = {Wang, Zhenyu and Wang, Luobin},
+  author  = {Wang, Zhenyu and Wang, Luobin and Zhuang, Wenyu},
   title   = {{TempoSet: Learning from Remaining Channels under Sensor Blackout}},
   year    = {2026},
   url     = {https://github.com/zhenyu-02/TempoSet}

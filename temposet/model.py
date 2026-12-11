@@ -1,7 +1,7 @@
-"""TempoSet (TempoSet-v4): Compact Observed-Only Temporal-Set Network.
+"""TempoSet: Compact Observed-Only Temporal-Set Network.
 
-Architecture (392,916 parameters for default 36-channel P12 config):
-    1. Observed-only canonical compaction + dual-scale robust normalization (FeatureBuilder).
+Architecture (392,915 active parameters on 36-channel P12):
+    1. Observed-only chronological compaction + dual-scale robust normalization (FeatureBuilder).
     2. Dual-path per-channel encoder:
        - Causal GLU depthwise-separable Conv1d (k=3, 5) + 4-query masked attention pooling (3.0K).
        - 26-statistic MLP + channel-specific FiLM (18.9K).
@@ -9,7 +9,7 @@ Architecture (392,916 parameters for default 36-channel P12 config):
        scale-preserving cross-sensor ratios both as Set Transformer edge bias and
        partner-weighted relational messages.
     4. 3-layer Pre-LN Edge-Biased Set Transformer + 4-query PMA readout + dual head
-       with clean-isolated missingness branch and pi^4 routine anomaly gate.
+       with additive missingness branch (optional legacy tau gate disabled by default).
 """
 import math
 import torch
@@ -160,9 +160,9 @@ class PairwiseSetEncoderBlock(nn.Module):
 
 
 class TempoSet(nn.Module):
-    """TempoSet (TempoSet-v4) classifier for irregular multivariate time series.
+    """TempoSet classifier for irregular multivariate time series.
 
-    Default arguments reproduce the exact audited 392,916-parameter P12 model.
+    Default arguments reproduce default TempoSet (392,915 active params on P12).
     Supports arbitrary ``n_channels``, ``horizon``, ``signed_log`` (for signed IMU
     sensors such as PAMAP2), and ``num_classes`` (1 for binary, >1 for multi-class).
     """
@@ -182,10 +182,11 @@ class TempoSet(nn.Module):
         use_seq=True,
         use_stat=True,
         use_miss_gate=False,
-        use_jepa=False,
+        use_ema_align=False,
         use_set_attn=True,
         use_pma=True,
         use_pair=True,
+        use_miss_head=True,
         n_channels=None,
         horizon=48.0,
         signed_log=False,
@@ -213,19 +214,21 @@ class TempoSet(nn.Module):
             use_seq=use_seq,
             use_stat=use_stat,
             use_miss_gate=use_miss_gate,
-            use_jepa=use_jepa,
+            use_ema_align=use_ema_align,
             use_set_attn=use_set_attn,
             use_pma=use_pma,
             use_pair=use_pair,
+            use_miss_head=use_miss_head,
             n_channels=c,
             horizon=float(horizon),
             signed_log=bool(signed_log),
             num_classes=int(num_classes),
         )
         self.use_seq, self.use_stat = use_seq, use_stat
-        self.use_miss_gate, self.use_jepa = use_miss_gate, use_jepa
+        self.use_miss_gate, self.use_ema_align = use_miss_gate, use_ema_align
         self.use_set_attn, self.use_pma = use_set_attn, use_pma
         self.use_pair = use_pair
+        self.use_miss_head = use_miss_head
         self.feat_noise = float(feat_noise)
 
         self.channel_emb = nn.Parameter(torch.randn(c, d_model) * 0.02)
@@ -350,7 +353,7 @@ class TempoSet(nn.Module):
             z = self.z_norm(torch.cat((cls[:, 0], pool), -1))
 
         phys = self.phys_head(z)
-        miss = self.miss_head(f["miss"])
+        miss = self.miss_head(f["miss"]) if self.use_miss_head else torch.zeros_like(phys)
         lam = torch.exp(-4.0 * F.softplus(self.tau) * F.relu(f["r_b"] - self.features.r0))
         if not self.use_miss_gate:
             lam = torch.ones_like(lam)
@@ -371,7 +374,3 @@ class TempoSet(nn.Module):
 
     def forward_features(self, f):
         return self.forward_from_channels(self.encode_channels(f), f)
-
-
-# Alias for backward compatibility with checkpoints / scripts referencing TempoSetJEPA
-TempoSetJEPA = TempoSet
