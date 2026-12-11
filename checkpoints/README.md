@@ -1,13 +1,13 @@
 # TempoSet Official Checkpoints (P12 / P19 / PAM, 5 Splits Each)
 
-This directory contains **only** the 15 canonical `TempoSet` checkpoints (seed 42 across all 5 official splits of P12, P19, and PAM; ~1.5 MB per file, ~23 MB total), matching the arXiv v1 manuscript (*TempoSet: Learning from Remaining Channels under Sensor Blackout*). Baseline model weights are intentionally excluded.
+This directory contains **only** the 15 canonical `TempoSet` checkpoints (seed 42 across all 5 official splits of P12, P19, and PAM; ~1.5 MB per file, ~23 MB total), matching the manuscript (*TempoSet: Learning from Remaining Channels under Sensor Blackout*). Baseline model weights are intentionally excluded.
 
-All checkpoints use the canonical cross-entropy architecture (`use_miss_gate=False`, `use_jepa=False`, `use_rank=False`, `use_miss_iso=False`) and can be reloaded on CPU or GPU via `temposet.engine.load_checkpoint(..., strict=True)`.
+All checkpoints use the default cross-entropy architecture (`use_miss_head=True`, `use_miss_gate=False`, `use_ema_align=False`, `use_rank=False`, `use_miss_iso=False`) and can be reloaded on CPU or GPU via `temposet.engine.load_checkpoint(..., strict=True)`.
 
 ## Stored fields
 
 - `state_dict`: model parameters and buffers (`strict=True` compatible with `temposet.TempoSet`).
-- `model_config`: architecture settings (`d_model=96`, `num_layers=3`, `use_pair=True`, `use_miss_gate=False`, `use_jepa=False`, etc.).
+- `model_config`: architecture settings (`d_model=96`, `num_layers=3`, `use_pair=True`, `use_miss_head=True`, `use_miss_gate=False`, `use_ema_align=False`, etc.; legacy `use_jepa` keys in saved `.pt` dicts are automatically mapped on load).
 - `stats`: strictly training-only channel normalization statistics (`median`, `iqr`, `mean`, `std`, `pi`, `r0`, `horizon`, `signed_values`).
 - `train_config` & `selection`: training hyperparameters and validation-only selection metadata.
 

@@ -9,7 +9,8 @@ OUT_ROOT="${3:-runs/p12_5split}"
 
 for SPLIT in 1 2 3 4 5; do
   echo "=== Running P12 Official Split ${SPLIT} (seeds 42 43 44) ==="
-  python scripts/train.py \
+  PYTHONPATH=. python scripts/train.py \
+    --dataset p12 \
     --data "${DATA_PATH}" \
     --download \
     --split-id "${SPLIT}" \

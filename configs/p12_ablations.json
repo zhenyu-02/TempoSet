@@ -1,10 +1,45 @@
 [
-  {"name": "canonical"},
-  {"name": "no_seq", "use_seq": false},
-  {"name": "no_pair", "use_pair": false},
-  {"name": "no_stat", "use_stat": false},
-  {"name": "no_set_attn", "use_set_attn": false},
-  {"name": "no_pma", "use_pma": false},
-  {"name": "core_with_rank", "use_rank": true, "use_miss_iso": true},
-  {"name": "full_with_tau_ema", "use_miss_gate": true, "use_jepa": true, "use_rank": true, "use_miss_iso": true}
+  {
+    "name": "no_miss_head",
+    "use_miss_head": false,
+    "use_miss_gate": false,
+    "use_ema_align": false,
+    "use_rank": false,
+    "use_miss_iso": false
+  },
+  {
+    "name": "default"
+  },
+  {
+    "name": "no_seq",
+    "use_seq": false
+  },
+  {
+    "name": "no_pair",
+    "use_pair": false
+  },
+  {
+    "name": "no_stat",
+    "use_stat": false
+  },
+  {
+    "name": "no_set_attn",
+    "use_set_attn": false
+  },
+  {
+    "name": "no_pma",
+    "use_pma": false
+  },
+  {
+    "name": "core_with_rank",
+    "use_rank": true,
+    "use_miss_iso": true
+  },
+  {
+    "name": "full_with_tau_ema",
+    "use_miss_gate": true,
+    "use_ema_align": true,
+    "use_rank": true,
+    "use_miss_iso": true
+  }
 ]

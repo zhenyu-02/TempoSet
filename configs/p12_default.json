@@ -3,7 +3,7 @@
   "d_model": 96,
   "nhead": 4,
   "num_layers": 3,
-  "dropout": 0.20,
+  "dropout": 0.2,
   "drop_path": 0.08,
   "seq_width": 24,
   "num_queries": 4,
@@ -15,7 +15,8 @@
   "use_set_attn": true,
   "use_pma": true,
   "use_miss_gate": false,
-  "use_jepa": false,
+  "use_ema_align": false,
   "use_rank": false,
-  "use_miss_iso": false
+  "use_miss_iso": false,
+  "use_miss_head": true
 }
